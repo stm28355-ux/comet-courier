@@ -11,7 +11,7 @@ import { MapView, VCOLORS } from './mapview.js';
 import { icon, vehicleIcon, partIcon, townIcon, researchIcon } from '../art/sprites.js';
 import { SFX, unlock, setVolume, getVolume } from './sound.js';
 import { VERSION } from '../version.js';
-import { helpHtml, bookHtml } from './pages.js';
+import { helpHtml, bookHtml, historyHtml } from './pages.js';
 
 const $ = (q) => document.querySelector(q);
 const SAVE_KEY = 'comet-courier-save';
@@ -641,6 +641,7 @@ function endHtml() {
     箱の中は、世界じゅうの町から集めた<b>「ほうき星祭りの招待状」</b>。配信を見ていた魔王は、こっそりファンになっていたらしい。</p>
     <div class="score">${icon('eye')}最後の視聴者<b>${fmt(e.viewers)}</b>人</div>
     <p class="muted">${e.day}日で届けた。${best && best.viewers > e.viewers ? `これまでの一番は ${fmt(best.viewers)}人` : 'これまでで一番！'}</p>
+    <div class="endhist">${historyHtml(state)}</div>
     <div class="rec">${recs.slice(0, 5).map((r, i) => `<div>${i + 1}. ${icon('eye')}${fmt(r.viewers)}人・${r.day}日 <small>${r.date}</small></div>`).join('')}</div>
     </div><div class="pfoot"><button class="btn" data-act="toTitle">タイトルへ</button><button class="btn go" data-act="newGame">もう一度（新しい依頼で）</button></div></div>`;
 }

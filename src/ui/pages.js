@@ -23,6 +23,23 @@ export function helpHtml() {
   </div>`;
 }
 
+// 日ごとの記録：お金（金）と視聴者（水色）の棒
+export function historyHtml(state) {
+  const h = state.history || [];
+  if (!h.length) return '<p class="muted small">まだ記録がない（1日走ると出る）</p>';
+  const W = 640, H = 120, n = h.length, bw = W / n;
+  const maxM = Math.max(1, ...h.map((d) => d.money)), maxV = Math.max(1, ...h.map((d) => d.viewers || 0));
+  const bars = h.map((d, i) => {
+    const mh = (d.money / maxM) * (H - 14), vh = ((d.viewers || 0) / maxV) * (H - 14);
+    return `<rect x="${(i * bw).toFixed(1)}" y="${(H - mh).toFixed(1)}" width="${Math.max(1, bw * 0.55).toFixed(1)}" height="${mh.toFixed(1)}" fill="#e0a838"><title>${d.day}日目 お金 ${d.money}</title></rect>` +
+      (d.viewers ? `<rect x="${(i * bw + bw * 0.55).toFixed(1)}" y="${(H - vh).toFixed(1)}" width="${Math.max(1, bw * 0.4).toFixed(1)}" height="${vh.toFixed(1)}" fill="#5ec8f0"><title>${d.day}日目 視聴者 ${d.viewers}</title></rect>` : '');
+  }).join('');
+  const tot = h.reduce((a, d) => a + d.delivered, 0);
+  const best = h.reduce((a, d) => (d.money > a.money ? d : a), h[0]);
+  return `<div class="hist"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}" stroke="#c9a868"/>${bars}</svg>
+    <div class="histkey"><span><i style="background:#e0a838"></i>お金</span><span><i style="background:#5ec8f0"></i>視聴者</span><span>${icon('box')}届けた荷物 ${tot}</span><span>${icon('coin')}一番の日 ${best.day}日目（${best.money}）</span></div></div>`;
+}
+
 export function bookHtml(state) {
   const veh = VEHICLE_ORDER.map((k) => {
     const V = VEHICLES[k];
@@ -35,7 +52,8 @@ export function bookHtml(state) {
   const hl = [['meet', 'すれ違い', HYPE.meet, '2台が同じ道を逆向きに、または同じ交差を近い時刻に通る'], ['loop', 'ループ', PARTS.loop.hype, 'ループの道を通る'], ['jump', 'ジャンプ', PARTS.jump.hype, 'ジャンプ台の道を通る'], ['speed', '最高速度', `${HYPE.speed}＋長さ÷60`, '時速140以上で長さ100以上の道を走る'], ['cross', '交差くぐり', HYPE.cross, '立体交差を通る'], ['sky', '空の道', HYPE.sky, '空の道を走る']]
     .map(([, n, p, d]) => `<div class="bcard small"><div><b>${n}</b><span>${icon('eye')}${p}</span><small>${d}</small></div></div>`).join('');
   const towns = TOWNS.map((t) => `<div class="bcard small">${townIcon(t.id, 'ic b')}<div><b>${t.name}</b><small>${TOWN_NOTE[t.id] || ''}</small></div></div>`).join('');
-  return `<h4>乗り物</h4><div class="bgrid">${veh}</div>
+  return `<h4>日ごとの記録</h4>${historyHtml(state)}
+    <h4>乗り物</h4><div class="bgrid">${veh}</div>
     <h4>道</h4><div class="bgrid">${roads}</div>
     <h4>部品</h4><div class="bgrid">${parts}</div>
     <h4>演目</h4><div class="bgrid">${shows}</div>
