@@ -11,6 +11,7 @@ const log = args.includes('--log');
 
 const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(0) + 'k' : String(Math.round(n)));
 const out = [];
+let lateClicks = 0, lateDays = 0;
 for (let s = 1; s <= seeds; s++) {
   const st = newGame(1000 + s);
   const mem = {};
@@ -19,7 +20,8 @@ for (let s = 1; s <= seeds; s++) {
   const t0 = Date.now();
   while (st.phase !== 'end' && st.day <= maxDays) {
     const day = st.day;
-    const r = botDay(st, mem, { flashy: bot === 'flashy' });
+    const r = botDay(st, mem, { flashy: bot === 'flashy', noRegular: args.includes('--noreg') });
+    if (day > 30) lateClicks = (lateClicks || 0) + r.clicks, lateDays = (lateDays || 0) + 1;
     clicks += r.clicks;
     for (const [k, v] of Object.entries(st.research)) if (!marks[k + v]) marks[k + v] = day;
     if (log && (day % 5 === 0 || st.phase === 'end')) {
@@ -30,6 +32,7 @@ for (let s = 1; s <= seeds; s++) {
   const mins = (days * 60 + clicks * 4) / 60; // 1日 60秒（読む・見る・夜）＋押す1回 4秒
   out.push({ seed: 1000 + s, days, end: !!st.ended, score: st.ended ? st.ended.viewers : 0, clicks, mins: Math.round(mins), ms: Date.now() - t0, marks, stats: st.stats, vehicles: st.vehicles.map((v) => v.kind) });
 }
+console.log(`31日目から：1日あたりの押す数 ${(lateClicks / Math.max(1, lateDays)).toFixed(1)}`);
 for (const o of out) {
   console.log(`seed ${o.seed}: ${o.end ? '完走' : '未完'} 日数 ${o.days} 点(視聴者) ${fmt(o.score)} 押す数 ${o.clicks} 目安 ${o.mins}分 計算 ${o.ms}ms`);
   const m = o.marks;

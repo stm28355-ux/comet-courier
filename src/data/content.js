@@ -100,6 +100,10 @@ export const RESEARCH = [
   { id: 'tune', tree: 'mastery', name: '乗り物の手入れ', icon: 'tune', kind: 'repeat', costs: [50, 100, 200, 350, 550, 800, 1100, 1500], effect: { speed: 0.05 }, desc: 'すべての乗り物の速さ ＋5%' },
   { id: 'castleroad', tree: 'mastery', name: '魔王城への道', icon: 'castle', costs: [700], req: ['sky'], effect: { castle: true }, desc: '闇の谷に空の道を引ける（門の鍵も要る）' },
 ];
+// 値段の倍率：通しの時間を 2〜4時間に合わせる（ボットで測った。docs/decisions.md）
+export const COST_SCALE = { money: 1.5, mastery: 1.3 };
+const nice = (n) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 1)); return Math.round(n / p) * p; };
+for (const r of RESEARCH) if (r.costs) r.costs = r.costs.map((c) => nice(c * COST_SCALE[r.tree]));
 export const RESEARCH_BY_ID = Object.fromEntries(RESEARCH.map((r) => [r.id, r]));
 
 // 乗り物を増やす値段：その種類の price × (1 + 0.6 × 今の台数)

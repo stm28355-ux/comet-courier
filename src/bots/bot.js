@@ -363,7 +363,7 @@ function setupRegular(state, mem) {
     return db - da;
   });
   // 遅い・小さい乗り物を定期便にする（速い物は手で）
-  cand.sort((a, b) => VEHICLES[a.kind].speed - VEHICLES[b.kind].speed);
+  cand.sort((a, b) => b.route.length - a.route.length || VEHICLES[a.kind].speed - VEHICLES[b.kind].speed);
   const r = setRegular(state, cand[0].id, true);
   if (r.ok) clicks++;
   return clicks;
@@ -444,7 +444,7 @@ export function botDay(state, mem, opts = {}) {
     mem.townUse[q.from] = (mem.townUse[q.from] || 0) + 1;
     mem.townUse[q.to] = (mem.townUse[q.to] || 0) + 1;
   }
-  clicks += setupRegular(state, mem);
+  if (!opts.noRegular) clicks += setupRegular(state, mem);
   const res2 = simulateDay(state);
   applyDay(state, res2);
   if (state.phase === 'end') return { clicks, res: res2 };
