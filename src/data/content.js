@@ -66,6 +66,7 @@ export const MAX_LEVEL = 5;
 export const MAIL_PER_LEVEL = 4; // 定期便の手紙（Lv ごと）
 
 // 配信
+export const FAN_LATE_DAY = 90; // この日の後は、魔王城が開いていなくてもファンの増え方が日ごとに半分
 export const FAN_RATE = 0.1; // 見せ場の点×倍率 のうち、ファンになる割合
 export const VIEWER_DIV = 400; // お金の倍率 ＝ 1 ＋ 視聴者 ÷ 400
 
@@ -98,7 +99,7 @@ export const RESEARCH = [
   { id: 'wyvern', tree: 'mastery', name: '飛竜', icon: 'wyvern', costs: [220], req: ['carpet'], effect: { vehicle: 'wyvern' }, desc: 'とても速い。3つ積める' },
   { id: 'aurora', tree: 'mastery', name: 'オーロラ', icon: 'aurora', costs: [180], req: ['starfall'], effect: { show: 'aurora' }, desc: '演目。いちばん大きい' },
   { id: 'tune', tree: 'mastery', name: '乗り物の手入れ', icon: 'tune', kind: 'repeat', costs: [50, 100, 200, 350, 550, 800, 1100, 1500], effect: { speed: 0.05 }, desc: 'すべての乗り物の速さ ＋5%' },
-  { id: 'castleroad', tree: 'mastery', name: '魔王城への道', icon: 'castle', costs: [520], req: ['sky'], effect: { castle: true }, desc: '闇の谷に空の道を引ける（門の鍵も要る）' },
+  { id: 'castleroad', tree: 'mastery', name: '魔王城への道', icon: 'castle', costs: [360], req: ['sky'], effect: { castle: true }, desc: '闇の谷に空の道を引ける（門の鍵も要る）' },
 ];
 // 値段の倍率：通しの時間を 2〜4時間に合わせる（ボットで測った。docs/decisions.md）
 export const COST_SCALE = { money: 1.5, mastery: 1.3 };

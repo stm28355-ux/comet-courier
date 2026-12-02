@@ -37,7 +37,7 @@ export function historyHtml(state) {
   const tot = h.reduce((a, d) => a + d.delivered, 0);
   const best = h.reduce((a, d) => (d.money > a.money ? d : a), h[0]);
   return `<div class="hist"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}" stroke="#c9a868"/>${bars}</svg>
-    <div class="histkey"><span><i style="background:#e0a838"></i>お金</span><span><i style="background:#5ec8f0"></i>視聴者</span><span>${icon('box')}届けた荷物 ${tot}</span><span>${icon('coin')}一番の日 ${best.day}日目（${best.money}）</span></div></div>`;
+    <div class="histkey"><span><i style="background:#e0a838"></i>お金</span><span><i style="background:#5ec8f0"></i>視聴者</span><span>${icon('box')}届けた荷物 ${tot}</span><span>${icon('coin')}一番の日 ${best.day}日目（${best.money.toLocaleString('ja-JP')}）</span></div></div>`;
 }
 
 export function bookHtml(state) {

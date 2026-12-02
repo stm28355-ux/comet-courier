@@ -2,7 +2,7 @@
 import { TOWNS, TOWN, HOME, CASTLE } from '../data/map.js';
 import {
   DAY_START, DAY_END, STOP_HOURS, SHOW_HOURS, START_MP, VEHICLES, MAX_VEHICLES, ROADS, PARTS, SHOWS, SHOW_ORDER, KINDS,
-  HYPE, SPEED_LINE, SPEED_LEN, MEET_HOURS, LEVEL_AT, MAX_LEVEL, MAIL_PER_LEVEL, FAN_RATE, VIEWER_DIV,
+  HYPE, SPEED_LINE, SPEED_LEN, MEET_HOURS, LEVEL_AT, MAX_LEVEL, MAIL_PER_LEVEL, FAN_RATE, FAN_LATE_DAY, VIEWER_DIV,
   RESEARCH, RESEARCH_BY_ID, vehiclePrice, vehicleSpeed,
 } from '../data/content.js';
 import { rng } from './rng.js';
@@ -540,8 +540,10 @@ export function simulateDay(state) {
   const viewers = broadcast ? state.fans + shown : 0;
   const mult = broadcast ? 1 + viewers / VIEWER_DIV : 1;
   const money = Math.round((base + mail) * mult);
-  // 魔王城が開いた後は、ファンの増え方が日ごとに半分（引き延ばしの得を小さく）
-  const fanDecay = state.flags.castleDay ? Math.pow(0.5, Math.max(0, state.day - state.flags.castleDay)) : 1;
+  // 長引くと、ファンの増え方が日ごとに半分（引き延ばしの得を小さく）
+  // 魔王城が開いた次の日から、または 90日目から（鍵や道を買わずに延ばしても同じ）
+  const since = state.flags.castleDay ? state.day - state.flags.castleDay : state.day - FAN_LATE_DAY;
+  const fanDecay = Math.pow(0.5, Math.max(0, since));
   const fansGain = broadcast ? Math.round(shown * FAN_RATE * fanDecay) : 0;
   events.sort((a, b) => a.t - b.t);
   const finalDone = delivered.some((id) => reqs.get(id).kind === 'final');

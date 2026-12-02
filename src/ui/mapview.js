@@ -317,8 +317,8 @@ export class MapView {
     c.imageSmoothingEnabled = false;
     const ov = this.opts.overlay ? this.opts.overlay() : {};
     this.drawRoads(c, s, ov);
-    if (ov.routes) this.drawRoutes(c, s, ov);
     this.drawTowns(c, s, ov);
+    if (ov.routes) this.drawRoutes(c, s, ov);
     if (ov.preview) this.drawPreview(c, s, ov.preview);
     if (this.anim) this.drawAnim(c, s, this.anim);
     c.restore();
@@ -559,11 +559,14 @@ export class MapView {
       c.globalAlpha = Math.max(0, 1 - age / 1.6);
       c.font = `bold ${(f.big ? 16 : 13) * this.ts}px system-ui, sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      const y = f.y - 26 - age * 22;
+      const y0 = f.y - 26 - age * 22;
+      const tw = c.measureText(f.text).width / 2 + 4;
+      const lo = this.toWorld(0, 0), hi = this.toWorld(this.w, this.h);
+      const x = Math.min(Math.max(f.x, lo.x + tw), hi.x - tw), y = Math.min(Math.max(y0, lo.y + 14 * this.ts), hi.y - 10);
       c.lineWidth = 4; c.strokeStyle = '#1d1a2b';
-      c.strokeText(f.text, f.x, y);
+      c.strokeText(f.text, x, y);
       c.fillStyle = f.color;
-      c.fillText(f.text, f.x, y);
+      c.fillText(f.text, x, y);
       c.globalAlpha = 1;
     }
   }

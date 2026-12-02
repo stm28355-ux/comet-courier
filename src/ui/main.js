@@ -58,7 +58,7 @@ function toast(msg, bad = false) {
   t.textContent = msg;
   t.className = 'show' + (bad ? ' bad' : '');
   clearTimeout(toast.tm);
-  toast.tm = setTimeout(() => (t.className = ''), 2200);
+  toast.tm = setTimeout(() => (t.className = ''), Math.max(2200, msg.length * 110));
   if (bad) SFX.blocked();
 }
 
@@ -91,6 +91,7 @@ function roadPreview() {
   const sel = map.hover?.node ? { node: map.hover.node } : snapPoint(state, map.pointer);
   const b = sel.node || sel.point;
   if (sel.node && sel.node.id === a.id) return null;
+  if (!map.hover?.node && map.hover?.road) return { from: a, to: b, ok: false, label: '道の上には道しるべを置けない' };
   if (sel.node?.town && !state.towns[sel.node.town].open) return { from: a, to: b, ok: false, label: 'まだ開いていない町' };
   if (sel.point) {
     const w = waypointCheck(state, sel.point);
@@ -146,8 +147,10 @@ function onMapTap(hit, p) {
     refresh();
   } else if (ui.mode === 'part') {
     if (!hit?.road) { toast('部品は、道を押して付ける'); return; }
+    const prevPart = hit.road.part;
     const r = ui.partType === 'stone' ? upgradeRoad(state, hit.road.id) : buildPart(state, hit.road.id, ui.partType);
     if (!r.ok) { toast(r.reason, true); return; }
+    if (ui.partType !== 'stone' && prevPart) toast(`${PARTS[prevPart].name} → ${PARTS[ui.partType].name} に付け替えた（MP ${r.cost}）`);
     SFX.road();
     refresh();
   }
@@ -230,6 +233,7 @@ function renderSide() {
   const keep = side.querySelector('.scroll')?.scrollTop || 0;
   if (ui.run) side.innerHTML = runSide();
   else if (state.phase === 'plan') side.innerHTML = planSide();
+  else if (state.phase === 'end') side.innerHTML = `<div class="side-head"><b>おしまい</b></div><div class="scroll"><p class="muted">最後の届け物を届けた。</p><button class="btn big" data-act="openEnd">結果を開く</button></div>`;
   else side.innerHTML = `<div class="side-head"><b>夜</b></div><div class="scroll"><p class="muted">今日のまとめと研究は、まん中の窓で。</p><button class="btn big" data-act="openNight">夜の窓を開く</button></div>`;
   const sc = side.querySelector('.scroll');
   if (sc) sc.scrollTop = ui.run ? 0 : ui.scroll[ui.tab + state.phase] ?? keep;
@@ -583,7 +587,7 @@ function summaryHtml(res, L) {
   rows.push(`<div class="sumrow big">${icon('coin')}お金<b>+${fmt(res.money)}</b></div>`);
   rows.push(`<div class="sumrow">${icon('mastery')}習熟<b>+${res.mastery}</b><small>${res.shows.map((x) => `${TOWN[x.town].short}で${SHOWS[x.show].name}`).join('・') || '演目なし'}</small></div>`);
   if (res.maxMpGain) rows.push(`<div class="sumrow">${icon('mp')}最大MP<b>+${res.maxMpGain}</b><small>初めての演目</small></div>`);
-  if (res.broadcast) rows.push(`<div class="sumrow">${icon('fan')}ファン<b>+${fmt(res.fansGain)}</b><small>見せ場 ${res.hype}点 ×${res.cam}（カメラ）×${FAN_RATE}${res.fanDecay < 1 ? ` ×${res.fanDecay}（魔王城が開いた後は日ごとに半分）` : ''}</small></div>`);
+  if (res.broadcast) rows.push(`<div class="sumrow">${icon('fan')}ファン<b>+${fmt(res.fansGain)}</b><small>見せ場 ${res.hype}点 ×${res.cam}（カメラ）×${FAN_RATE}${res.fanDecay < 1 ? ` ×${Math.round(res.fanDecay * 100) / 100}（長引くと日ごとに半分）` : ''}</small></div>`);
   const hl = res.broadcast ? `<div class="hlrow">${Object.entries(res.hl).filter(([, n]) => n).map(([k, n]) => `<span>${HL_NAME[k]} <b>${n}</b></span>`).join('') || '<span class="muted">見せ場なし</span>'}</div>` : '<p class="muted small">配信は「空の目」の研究（お金）で始まる。始まると、見せ場の点で視聴者が増え、お金が増える。</p>';
   const ups = L.ups.map((u) => `<div class="sumrow up">${townIcon(u.town, 'ic')}${TOWN[u.town].name}が<b>Lv${u.level}</b>に<small>報酬と依頼が増える</small></div>`).join('');
   const missed = s.today.requests.filter((q) => !res.delivered.includes(q.id)).length;
@@ -675,6 +679,7 @@ function showTitle() {
 
 function startGame(s) {
   stopRun();
+  ui.guide = null; ui.pinReq = false; ui.hiReq = null;
   state = s;
   ui.selV = s.vehicles[0].id;
   ui.mode = 'route';
@@ -684,7 +689,7 @@ function startGame(s) {
   closeDlg();
   map.fitted = false;
   map.resize();
-  if (state.phase === 'night') { ui.lastNight = state.night || { res: simulateDay(state), ups: [], before: {} }; }
+  if (state.phase === 'night' || state.phase === 'end') { ui.lastNight = state.night || { res: simulateDay(state), ups: [], before: {} }; }
   refresh();
   if (state.phase === 'night') openDlg('night');
   if (state.phase === 'end') openDlg('end');
@@ -700,7 +705,7 @@ document.addEventListener('click', (e) => {
   if (ds.mode) { ui.mode = ds.mode; ui.roadFrom = null; SFX.click(); refresh(); return; }
   if (ds.road) { ui.roadType = ds.road; ui.mode = 'road'; SFX.click(); refresh(); return; }
   if (ds.part) { ui.partType = ds.part; ui.mode = 'part'; SFX.click(); refresh(); return; }
-  if (ds.tab) { ui.tab = ds.tab; SFX.click(); refresh(); return; }
+  if (ds.tab) { ui.pinReq = false; ui.hiReq = null; ui.tab = ds.tab; SFX.click(); refresh(); return; }
   if (ds.ntab) { ui.nightTab = ds.ntab; SFX.click(); renderDlg(); return; }
   if (ds.rm) { const [vid, i] = ds.rm.split(':'); removeStop(state, vid, Number(i)); SFX.remove(); refresh(); return; }
   if (ds.clear) { clearRoute(state, ds.clear); SFX.remove(); refresh(); return; }
@@ -724,8 +729,9 @@ document.addEventListener('click', (e) => {
   if (act === 'go') depart();
   else if (act === 'skip') skipRun();
   else if (act === 'undo') { if (undoBuild(state)) { SFX.remove(); ui.roadFrom = null; refresh(); } }
-  else if (act === 'nextDay') { nextDay(state); closeDlg(); ui.selV = state.vehicles.find((v) => !v.regular)?.id || state.vehicles[0].id; ui.tab = 'veh'; SFX.click(); refresh(); }
-  else if (act === 'openNight') openDlg('night');
+  else if (act === 'nextDay') { ui.pinReq = false; ui.hiReq = null; nextDay(state); closeDlg(); ui.selV = state.vehicles.find((v) => !v.regular)?.id || state.vehicles[0].id; ui.tab = 'veh'; SFX.click(); refresh(); }
+  else if (act === 'openNight') { if (state?.phase === 'night') openDlg('night'); }
+  else if (act === 'openEnd') { if (state?.phase === 'end') openDlg('end'); }
   else if (act === 'close') { closeDlg(); if (state?.phase === 'night') openDlg('night'); else if (state?.phase === 'end') openDlg('end'); }
   else if (act === 'help' || act === 'book' || act === 'settings') { openDlg(act); }
   else if (act === 'continue') { const s = loadSave(); if (s) startGame(s); }
@@ -769,9 +775,9 @@ document.addEventListener('scroll', (e) => {
 }, true);
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, select')) return;
+  if (e.target.closest?.('input, select')) return;
   if (e.key === 'Escape') {
-    if (ui.dlg && ui.dlg !== 'night' && ui.dlg !== 'end') { closeDlg(); if (state?.phase === 'night') openDlg('night'); return; }
+    if (ui.dlg && ui.dlg !== 'night' && ui.dlg !== 'end') { closeDlg(); if (state?.phase === 'night') openDlg('night'); else if (state?.phase === 'end') openDlg('end'); return; }
     if (ui.roadFrom) { ui.roadFrom = null; refresh(); }
     return;
   }
