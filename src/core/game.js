@@ -70,7 +70,7 @@ function maxCap(state) {
 
 function makeRequest(state, r, id) {
   const open = openTowns(state);
-  const weights = open.map((t) => state.towns[t].level + (t === HOME ? 0 : 0));
+  const weights = open.map((t) => state.towns[t].level);
   let from = r() < 0.35 ? HOME : r.pick(open, weights);
   const dests = open.filter((t) => t !== from);
   const to = r.pick(dests, dests.map((t) => state.towns[t].level));
@@ -282,9 +282,10 @@ export function buildPart(state, roadId, part) {
   const chk = partCheck(state, road, part);
   if (!chk.ok) return chk;
   if (chk.cost > mpLeft(state)) return { ok: false, reason: 'MP が足りない' };
+  const prev = road.part || null;
   state.roads = state.roads.map((r) => (r.id === roadId ? { ...r, part } : r));
   state.spent += chk.cost;
-  state.builds.push({ kind: 'part', road: roadId, cost: chk.cost });
+  state.builds.push({ kind: 'part', road: roadId, cost: chk.cost, prev });
   state.stats.partsBuilt[part] = (state.stats.partsBuilt[part] || 0) + 1;
   return { ok: true, cost: chk.cost };
 }
@@ -314,7 +315,7 @@ export function undoBuild(state) {
   } else if (b.kind === 'part') {
     const road = state.roads.find((r) => r.id === b.road);
     state.stats.partsBuilt[road.part]--;
-    state.roads = state.roads.map((r) => (r.id === b.road ? { ...r, part: null } : r));
+    state.roads = state.roads.map((r) => (r.id === b.road ? { ...r, part: b.prev || null } : r));
   } else if (b.kind === 'upgrade') {
     state.roads = state.roads.map((r) => (r.id === b.road ? { ...r, type: 'dirt' } : r));
     state.stats.roadsBuilt.upgrade--;
@@ -446,9 +447,11 @@ export function simulateDay(state) {
   // 3. 見せ場
   const hl = { cross: 0, meet: 0, loop: 0, jump: 0, speed: 0, sky: 0, show: 0 };
   const addHl = (x, type, pts, t, px, py, extra = {}) => {
+    if (t > DAY_END) return false; // 日の入りの後は数えない（画面にも出ない）
     hl[type] += pts;
     if (x) x.hype += pts;
     events.push({ t, type: 'hl', hl: type, pts, x: px, y: py, vid: x ? x.v.id : null, ...extra });
+    return true;
   };
   const passes = []; // 交差を通る時刻
   for (const x of vs) {
@@ -493,9 +496,10 @@ export function simulateDay(state) {
             const r = ma.road;
             const sx = ma.from === r.a ? r.ax + (r.bx - r.ax) * f : r.bx + (r.ax - r.bx) * f;
             const sy = ma.from === r.a ? r.ay + (r.by - r.ay) * f : r.by + (r.ay - r.by) * f;
-            addHl(null, 'meet', HYPE.meet, l, sx, sy, { vids: [A.v.id, B.v.id] });
-            A.hype += HYPE.meet / 2;
-            B.hype += HYPE.meet / 2;
+            if (addHl(null, 'meet', HYPE.meet, l, sx, sy, { vids: [A.v.id, B.v.id] })) {
+              A.hype += HYPE.meet / 2;
+              B.hype += HYPE.meet / 2;
+            }
           }
         }
       }
@@ -505,9 +509,10 @@ export function simulateDay(state) {
   for (let i = 0; i < passes.length; i++) {
     for (let j = i + 1; j < passes.length && passes[j].t - passes[i].t <= MEET_HOURS; j++) {
       if (passes[j].c !== passes[i].c || passes[j].x === passes[i].x) continue;
-      addHl(null, 'meet', HYPE.meet, passes[j].t, passes[j].c.x, passes[j].c.y, { vids: [passes[i].x.v.id, passes[j].x.v.id] });
-      passes[i].x.hype += HYPE.meet / 2;
-      passes[j].x.hype += HYPE.meet / 2;
+      if (addHl(null, 'meet', HYPE.meet, passes[j].t, passes[j].c.x, passes[j].c.y, { vids: [passes[i].x.v.id, passes[j].x.v.id] })) {
+        passes[i].x.hype += HYPE.meet / 2;
+        passes[j].x.hype += HYPE.meet / 2;
+      }
     }
   }
   for (const s of shows) hl.show += SHOWS[s.show].hype * s.crowd;
@@ -535,7 +540,9 @@ export function simulateDay(state) {
   const viewers = broadcast ? state.fans + shown : 0;
   const mult = broadcast ? 1 + viewers / VIEWER_DIV : 1;
   const money = Math.round((base + mail) * mult);
-  const fansGain = broadcast ? Math.round(shown * FAN_RATE) : 0;
+  // 魔王城が開いた後は、ファンの増え方が日ごとに半分（引き延ばしの得を小さく）
+  const fanDecay = state.flags.castleDay ? Math.pow(0.5, Math.max(0, state.day - state.flags.castleDay)) : 1;
+  const fansGain = broadcast ? Math.round(shown * FAN_RATE * fanDecay) : 0;
   events.sort((a, b) => a.t - b.t);
   const finalDone = delivered.some((id) => reqs.get(id).kind === 'final');
   return {
@@ -546,7 +553,7 @@ export function simulateDay(state) {
       end: x.end, late: x.stops.some((s) => s.late), money: Math.round(x.money * mult), baseMoney: x.money,
       mastery: x.mastery, hype: Math.round(x.hype * (broadcast ? cam : 1)), delivered: x.delivered, picked: x.picked, skipped: x.skipped,
     })),
-    events, delivered, shows, base, mail, mult, money, mastery, maxMpGain, hl, hype, shown, viewers, fansGain, broadcast, cam,
+    events, delivered, shows, base, mail, mult, money, mastery, maxMpGain, hl, hype, shown, viewers, fansGain, fanDecay, broadcast, cam,
     mpUsed: mpUsed(state), mpOk: mpUsed(state) <= state.maxMp, finalDone,
   };
 }
@@ -643,6 +650,7 @@ export function buyResearch(state, id) {
   if (e.castle) state.flags.castleRoad = true;
   if (state.flags.key && state.flags.castleRoad && !state.flags.castleOpen) {
     state.flags.castleOpen = true;
+    state.flags.castleDay = state.day + 1;
     state.towns[CASTLE].open = true;
   }
   return { ok: true };

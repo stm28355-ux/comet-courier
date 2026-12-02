@@ -17,7 +17,7 @@ export class MapView {
   constructor(canvas, opts) {
     this.cv = canvas;
     this.ctx = canvas.getContext('2d');
-    this.opts = opts; // { getState, onTap, onHover, overlay }
+    this.opts = opts; // { getState, onTap, overlay }
     this.scale = 1;
     this.ox = 0;
     this.oy = 0;
@@ -107,7 +107,6 @@ export class MapView {
         }
       }
       this.hover = this.hit(p);
-      this.opts.onHover?.(this.hover, p);
       this.draw();
     });
     cv.addEventListener('pointerup', (e) => {
@@ -129,7 +128,7 @@ export class MapView {
     if (!s) return null;
     let best = null, bd = Infinity;
     for (const n of s.nodes) {
-      const r = n.town ? 24 : 14;
+      const r = (n.town ? 24 : 14) * Math.max(1, (this.w < 700 ? 1.2 : 1) * this.ts);
       const d = Math.hypot(n.x - p.x, n.y - p.y);
       if (d < r && d < bd) { best = { node: n }; bd = d; }
     }
@@ -137,7 +136,7 @@ export class MapView {
     const net = getNet(s);
     for (const r of net.roads.values()) {
       const d = pointSegDist(p, { x: r.ax, y: r.ay }, { x: r.bx, y: r.by });
-      if (d < 10 && d < bd) { best = { road: r }; bd = d; }
+      if (d < 10 * Math.max(1, (this.w < 700 ? 1.4 : 1) * this.ts) && d < bd) { best = { road: r }; bd = d; }
     }
     return best;
   }
@@ -291,6 +290,9 @@ export class MapView {
     c.drawImage(this.sky.cv, 0, 0, this.w, this.h);
   }
 
+  // 縮めた地図でも、文字と乗り物が小さくなりすぎない倍率
+  get ts() { return Math.max(1, 0.92 / this.scale); }
+
   // ---------- 描く ----------
   draw() {
     const s = this.opts.getState();
@@ -407,13 +409,14 @@ export class MapView {
       }
       // 名前
       const label = t.name + (open && t.id !== CASTLE && t.id !== HOME ? ` Lv${st.level}` : '');
-      c.font = 'bold 12px system-ui, sans-serif';
-      const w = c.measureText(label).width + 10;
+      const ts = this.ts;
+      c.font = `bold ${12 * ts}px system-ui, sans-serif`;
+      const w = c.measureText(label).width + 10 * ts;
       c.fillStyle = open ? 'rgba(29,26,43,0.82)' : 'rgba(29,26,43,0.55)';
-      roundRect(c, t.x - w / 2, t.y + 12, w, 17, 5); c.fill();
+      roundRect(c, t.x - w / 2, t.y + 12, w, 17 * ts, 5); c.fill();
       c.fillStyle = open ? '#fff6dc' : '#b8b0c8';
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(label, t.x, t.y + 21);
+      c.fillText(label, t.x, t.y + 12 + 8.5 * ts);
       if (!open && t.id !== CASTLE) {
         c.drawImage(iconCanvas('key'), t.x + w / 2 - 6, t.y + 10, 14, 14);
       }
@@ -451,6 +454,7 @@ export class MapView {
   }
 
   drawRoutes(c, s, ov) {
+    this._slots = {};
     const res = ov.result;
     if (!res) return;
     res.vehicles.forEach((v) => {
@@ -472,17 +476,23 @@ export class MapView {
       }
       c.setLineDash([]);
       // 寄る所の番号
+      // 町のまわりに、台ごと・寄るごとに位置をずらして並べる（重ならない）
+      const ts = this.ts;
       v.stops.forEach((st, i) => {
         if (i === 0) return;
         const n = nodeById(s, st.node);
-        const k = i;
-        const x = n.x + 18 + (idx % 3) * 2, y = n.y - 8 + idx * 0;
-        c.fillStyle = st.late ? '#5a5060' : col;
-        c.beginPath(); c.arc(x + (k % 3) * 0, y + (Math.floor((k - 1) / 1) % 1), 7, 0, Math.PI * 2); c.fill();
+        const slot = (this._slots[n.id] = (this._slots[n.id] || 0) + 1) - 1;
+        const ang = -0.6 + slot * 0.75;
+        const R = 26 * Math.max(1, ts * 0.9);
+        const x = n.x + Math.cos(ang) * R, y = n.y - 8 + Math.sin(ang) * R;
         c.fillStyle = '#1d1a2b';
-        c.font = 'bold 10px system-ui, sans-serif';
+        c.beginPath(); c.arc(x, y, 8.5 * ts, 0, Math.PI * 2); c.fill();
+        c.fillStyle = st.late ? '#8a8098' : col;
+        c.beginPath(); c.arc(x, y, 7 * ts, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#1d1a2b';
+        c.font = `bold ${10 * ts}px system-ui, sans-serif`;
         c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText(String(k), x, y + 0.5);
+        c.fillText(String(i), x, y + 0.5);
       });
       c.globalAlpha = 1;
     });
@@ -539,14 +549,15 @@ export class MapView {
       c.translate(p.x, p.y - 10 - (p.lift || 0));
       if (p.rot) c.rotate(p.rot);
       if (p.dx < 0) c.scale(-1, 1);
-      c.drawImage(img, -20, -20, 40, 40);
+      const vs = 40 * this.ts;
+      c.drawImage(img, -vs / 2, -vs / 2, vs, vs);
       c.restore();
     });
     for (const f of a.floats) {
       const age = (a.now - f.born) / 1000;
       if (age > 1.6) continue;
       c.globalAlpha = Math.max(0, 1 - age / 1.6);
-      c.font = `bold ${f.big ? 16 : 13}px system-ui, sans-serif`;
+      c.font = `bold ${(f.big ? 16 : 13) * this.ts}px system-ui, sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       const y = f.y - 26 - age * 22;
       c.lineWidth = 4; c.strokeStyle = '#1d1a2b';
@@ -663,7 +674,7 @@ export function posAt(s, v, t) {
           rot = g * Math.PI * 2 * (b.x >= a.x ? -1 : 1);
           lift = Math.sin(g * Math.PI) * 30;
           f = 0.5;
-        } else f = f < 0.5 ? f / 0.7 * 0.5 : 0.5 + (f - 0.65) / 0.35 * 0.5;
+        } else f = f < 0.5 ? f / 0.7 : 0.5 + (f - 0.65) / 0.35 * 0.5;
       }
       if (m.type === 'sky') lift += 8;
       return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, dx: b.x - a.x, lift, rot };

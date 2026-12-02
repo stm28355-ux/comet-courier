@@ -1,6 +1,6 @@
 // 画面のまとめ役：上の帯・右の欄・地図のモード・走る・夜・保存
 import { TOWN, HOME, CASTLE } from '../data/map.js';
-import { VEHICLES, VEHICLE_ORDER, ROADS, PARTS, SHOWS, SHOW_ORDER, KINDS, RESEARCH, RESEARCH_BY_ID, MAX_VEHICLES, vehiclePrice, DAY_START, DAY_END, VIEWER_DIV } from '../data/content.js';
+import { VEHICLES, VEHICLE_ORDER, ROADS, PARTS, SHOWS, SHOW_ORDER, KINDS, RESEARCH, RESEARCH_BY_ID, MAX_VEHICLES, vehiclePrice, vehicleSpeed, DAY_START, DAY_END, VIEWER_DIV, FAN_RATE } from '../data/content.js';
 import {
   newGame, simulateDay, applyDay, nextDay, mpLeft, mpUsed, vehicleRunMp, addStop, removeStop, clearRoute, setShow, setRegular, regularSlots,
   buildRoad, buildPart, upgradeRoad, undoBuild, spotAt, spotTakenBy, researchState, researchCost, buyResearch, buyVehicle, swapVehicle,
@@ -82,7 +82,6 @@ const map = new MapView($('#map'), {
     };
   },
   onTap: (hit, p) => { unlock(); onMapTap(hit, p); },
-  onHover: () => {},
   onCancel: () => { if (ui.roadFrom) { ui.roadFrom = null; refresh(); } },
 });
 
@@ -136,6 +135,7 @@ function onMapTap(hit, p) {
     }
     if (hit?.node?.id === ui.roadFrom) { ui.roadFrom = null; refresh(); return; }
     const from = { node: nodeById(state, ui.roadFrom) };
+    if (!hit?.node && hit?.road) { toast('道の上には道しるべを置けない（町・道しるべ・何もない所を押す）', true); return; }
     let to = hit?.node ? { node: hit.node } : snapPoint(state, p);
     if (to.node?.town && !state.towns[to.node.town].open) { toast('まだ開いていない町', true); return; }
     const r = buildRoad(state, from, to, ui.roadType);
@@ -220,7 +220,7 @@ function renderTools() {
       <button class="mode undo" data-act="undo" ${state.builds.length ? '' : 'disabled'} title="今日作った物を1つ戻す（MP も戻る）。キー Z">↶ 戻す</button>
     </div>
     <div class="subs ${ui.mode === 'road' ? '' : 'hidden'}">${roadBtns}</div><div class="subs ${ui.mode === 'part' ? '' : 'hidden'}">${partBtns}</div>
-    <div class="tip tip-${ui.mode}">${ui.mode === 'road' && ui.roadFrom ? `${townName(nodeById(state, ui.roadFrom).town || '') || '道しるべ'}から：行き先を押す（同じ所・右クリックでやめる）` : TOOL_TIPS[ui.mode]}</div>
+    <div class="tip tip-${ui.mode}">${ui.mode === 'road' && ui.roadFrom ? `${townName(nodeById(state, ui.roadFrom).town || '') || '道しるべ'}から：行き先を押す <button class="tipbtn" data-act="cancelRoad">やめる ✕</button>` : TOOL_TIPS[ui.mode]}</div>
   `;
 }
 
@@ -232,7 +232,7 @@ function renderSide() {
   else if (state.phase === 'plan') side.innerHTML = planSide();
   else side.innerHTML = `<div class="side-head"><b>夜</b></div><div class="scroll"><p class="muted">今日のまとめと研究は、まん中の窓で。</p><button class="btn big" data-act="openNight">夜の窓を開く</button></div>`;
   const sc = side.querySelector('.scroll');
-  if (sc) sc.scrollTop = ui.scroll[ui.tab + state.phase] ?? keep;
+  if (sc) sc.scrollTop = ui.run ? 0 : ui.scroll[ui.tab + state.phase] ?? keep;
 }
 
 function planSide() {
@@ -250,7 +250,7 @@ function planSide() {
       <button class="tab ${ui.tab === 'req' ? 'on' : ''}" data-tab="req">${icon('box')}依頼 ${delivered}/${nReq}</button>
     </div>`;
   const body = ui.tab === 'veh' ? vehiclesHtml() : requestsHtml();
-  const warn = res.vehicles.some((v) => v.late) ? '<div class="warn">日の入り（18:00）に間に合わない所がある（灰色の番号）</div>' : '';
+  const warn = (mpLeft(s) < 0 ? `<div class="warn">MP が ${-mpLeft(s)} 足りない。道を戻すか、順路・演目を減らす</div>` : '') + (res.vehicles.some((v) => v.late) ? '<div class="warn">日の入り（18:00）に間に合わない所がある（灰色の番号）</div>' : '');
   const tot = `
     <div class="depart">
       ${warn}
@@ -303,10 +303,10 @@ function vehiclesHtml() {
     const pct = Math.min(100, ((end - DAY_START) / (DAY_END - DAY_START)) * 100);
     const marks = r ? r.stops.slice(1).map((st) => `<i class="mk ${st.late ? 'late' : ''}" style="left:${Math.min(100, ((st.arrive - DAY_START) / 12) * 100)}%"></i>`).join('') : '';
     const regBtn = slots ? `<button class="reg ${v.regular ? 'on' : ''}" data-reg="${v.id}" ${!v.regular && (usedSlots >= slots || !v.route.length) ? 'disabled' : ''} title="定期便：この順路を毎日そのまま走る。MP 半分、寄る町から手紙のお金">${icon('reg')}定期便</button>` : '';
-    const foot = r ? `<span>${icon('coin')}${fmt(r.money)}</span><span>${icon('mastery')}${r.mastery}</span><span>${icon('box')}${r.delivered.length}</span>${s.flags.broadcast ? `<span>${icon('eye')}${r.hype}</span>` : ''}${r.skipped.length ? `<span class="warnchip" title="ループ・ジャンプ台を通るので積まない壊れ物">${icon('fragile')}${r.skipped.length} 積まない</span>` : ''}` : '<span class="muted">地図の町を押して順路を作る</span>';
+    const foot = r ? `<span>${icon('coin')}${fmt(r.money)}</span><span>${icon('mastery')}${r.mastery}</span><span>${icon('box')}${r.delivered.length}</span>${s.flags.broadcast ? `<span>${icon('eye')}${r.hype}</span>` : ''}${r.skipped.length ? `<span class="warnchip" title="ループ・ジャンプ台を通るので積まない壊れ物">${icon('fragile')}${r.skipped.length} 積まない</span>` : ''}` : `<span class="muted">${ui.mode === 'route' ? '地図の町を寄る順に押す' : '「順路」に切り替えて、地図の町を寄る順に押す'}</span>`;
     return `<div class="vcard ${sel ? 'sel' : ''} ${v.regular ? 'regular' : ''}" data-v="${v.id}" style="--vc:${col}">
       <div class="vhead"><i class="sw"></i>${vehicleIcon(v.kind, 'ic v')}<b>${vName(v)}</b>
-        <span class="tag" title="積める数">${icon('box')}${V.cap}</span><span class="tag" title="速さ">速${V.speed}</span><span class="tag mp" title="走らせる MP">${icon('mp')}${v.route.length ? vehicleRunMp(s, v) : V.mp}</span>${regBtn}</div>
+        <span class="tag" title="積める数">${icon('box')}${V.cap}</span><span class="tag" title="速さ">速${Math.round(vehicleSpeed(s, v.kind))}</span><span class="tag mp" title="走らせる MP">${icon('mp')}${v.route.length ? vehicleRunMp(s, v) : V.mp}</span>${regBtn}</div>
       <div class="tbar" title="日の出 6:00 から日の入り 18:00"><span>6</span><div class="track"><i class="fill" style="width:${pct}%"></i>${marks}</div><span>18</span></div>
       <div class="chips">${chips}</div>
       <div class="vfoot">${foot}${v.route.length && !v.regular ? `<button class="link" data-clear="${v.id}">順路を消す</button>` : ''}</div>
@@ -344,7 +344,7 @@ function requestsHtml() {
 
 function runSide() {
   const r = ui.run;
-  const logs = r.log.slice(-60).map((l) => `<div class="log ${l.cls || ''}"><small>${hhmm(l.t)}</small>${l.html}</div>`).join('');
+  const logs = r.log.slice(-60).reverse().map((l) => `<div class="log ${l.cls || ''}"><small>${hhmm(l.t)}</small>${l.html}</div>`).join('');
   return `<div class="side-head"><b>${state.day}日目</b><span class="muted">　見ているだけ</span></div>
     <div class="speeds">${[1, 2, 4].map((x) => `<button class="${opts.speed === x ? 'on' : ''}" data-speed="${x}">×${x}</button>`).join('')}<button data-act="skip">夜まで飛ばす ⏭</button></div>
     <div class="scroll logbox">${logs}</div>`;
@@ -355,7 +355,11 @@ function depart() {
   if (ui.run || state.phase !== 'plan') return;
   if (mpLeft(state) < 0) { toast('MP が足りない', true); return; }
   const res = simulateDay(state);
-  if (!res.vehicles.length && !confirm('どの乗り物も走らない。このまま夜にする？')) return;
+  if (!res.vehicles.length) {
+    if (state.day === 1) { toast('まず道を引いて、乗り物の順路を作ろう', true); return; }
+    if (!ui.emptyAt || performance.now() - ui.emptyAt > 4000) { ui.emptyAt = performance.now(); toast('どの乗り物も走らない。もう一度押すと、このまま夜へ', true); return; }
+  }
+  ui.emptyAt = 0;
   SFX.depart();
   ui.roadFrom = null;
   ui.run = { res, t: DAY_START, idx: 0, log: [], live: 0, last: performance.now(), comments: [] };
@@ -373,9 +377,16 @@ const COMMENTS = {
   cross: ['くぐった', 'その下通るの草', 'お'], sky: ['空走ってる', 'きれい'], show: ['きれい…', '神演出', 'ブラボー！', '花火だ'],
 };
 
+function stopRun() {
+  ui.run = null;
+  map.anim = null;
+  $('#live').classList.add('hidden');
+  $('#clock').classList.add('hidden');
+}
+
 function tick() {
   const r = ui.run;
-  if (!r) return;
+  if (!r || !state) return;
   const now = performance.now();
   const dt = Math.min(0.1, (now - r.last) / 1000);
   r.last = now;
@@ -414,7 +425,7 @@ function fireEvents(t) {
       SFX.coin();
       float(at, e.type === 'final' ? '最後の届け物！' : `+${fmt(e.money * r.res.mult)}`, '#ffd84a', e.type === 'final');
       fx(at, e.type === 'final' ? 'final' : 'coin');
-      r.log.push({ t: e.t, html: `${vn}　${TOWN[e.node]?.short}に${kindIcon(q.kind)}届けた <b>+${fmt(e.money)}</b>`, cls: 'deliver' });
+      r.log.push({ t: e.t, html: `${vn}　${TOWN[e.node]?.short}に${kindIcon(q.kind)}届けた <b>+${fmt(e.money * r.res.mult)}</b>`, cls: 'deliver' });
       if (e.type === 'final') SFX.final();
     } else if (e.type === 'pickup') {
       SFX.pickup();
@@ -474,6 +485,8 @@ function endRun() {
   $('#live').classList.add('hidden');
   $('#clock').classList.add('hidden');
   ui.lastNight = { res, ups, before };
+  state.night = { res: { ...res, events: [], vehicles: res.vehicles.map((x) => ({ ...x, stops: [], moves: [] })) }, ups, before };
+  save();
   if (state.phase === 'end') {
     recordEnd();
     SFX.cheer();
@@ -548,7 +561,7 @@ function nightHtml() {
   if (ui.nightTab === 'sum') body = summaryHtml(res, L);
   else if (ui.nightTab === 'veh') body = vehicleShopHtml();
   else body = researchHtml(ui.nightTab);
-  return `<div class="panel night"><div class="ptitle"><b>${s.day}日目の夜</b><span class="have">${icon('coin')}<b>${fmt(s.money)}</b>　${icon('mastery')}<b>${fmt(s.mastery)}</b></span></div>
+  return `<div class="panel night"><div class="ptitle"><b>${s.day}日目の夜</b><span class="have">${icon('coin')}<b>${fmt(s.money)}</b>　${icon('mastery')}<b>${fmt(s.mastery)}</b></span><span class="pmenu"><button data-act="help" title="遊び方">？</button><button data-act="book" title="図鑑">≡</button><button data-act="settings" title="設定">⚙</button></span></div>
     ${tabBar}<div class="dscroll">${body}</div>
     <div class="pfoot"><button class="btn go" data-act="nextDay">${s.day + 1}日目の朝へ ▶</button></div></div>`;
 }
@@ -569,11 +582,11 @@ function summaryHtml(res, L) {
   rows.push(`<div class="sumrow big">${icon('coin')}お金<b>+${fmt(res.money)}</b></div>`);
   rows.push(`<div class="sumrow">${icon('mastery')}習熟<b>+${res.mastery}</b><small>${res.shows.map((x) => `${TOWN[x.town].short}で${SHOWS[x.show].name}`).join('・') || '演目なし'}</small></div>`);
   if (res.maxMpGain) rows.push(`<div class="sumrow">${icon('mp')}最大MP<b>+${res.maxMpGain}</b><small>初めての演目</small></div>`);
-  if (res.broadcast) rows.push(`<div class="sumrow">${icon('fan')}ファン<b>+${fmt(res.fansGain)}</b><small>見せ場 ${res.hype}点 ×${res.cam}</small></div>`);
+  if (res.broadcast) rows.push(`<div class="sumrow">${icon('fan')}ファン<b>+${fmt(res.fansGain)}</b><small>見せ場 ${res.hype}点 ×${res.cam}（カメラ）×${FAN_RATE}${res.fanDecay < 1 ? ` ×${res.fanDecay}（魔王城が開いた後は日ごとに半分）` : ''}</small></div>`);
   const hl = res.broadcast ? `<div class="hlrow">${Object.entries(res.hl).filter(([, n]) => n).map(([k, n]) => `<span>${HL_NAME[k]} <b>${n}</b></span>`).join('') || '<span class="muted">見せ場なし</span>'}</div>` : '<p class="muted small">配信は「空の目」の研究（お金）で始まる。始まると、見せ場の点で視聴者が増え、お金が増える。</p>';
   const ups = L.ups.map((u) => `<div class="sumrow up">${townIcon(u.town, 'ic')}${TOWN[u.town].name}が<b>Lv${u.level}</b>に<small>報酬と依頼が増える</small></div>`).join('');
   const missed = s.today.requests.filter((q) => !res.delivered.includes(q.id)).length;
-  const per = res.vehicles.map((x, i) => `<div class="vrow" style="--vc:${VCOLORS[i % VCOLORS.length]}"><i class="dot"></i>${vehicleIcon(x.kind, 'ic v')}<b>${VEHICLES[x.kind].name} ${x.id.slice(1)}</b><span>${icon('box')}${x.delivered.length}</span><span>${icon('coin')}${fmt(x.money)}</span>${x.mastery ? `<span>${icon('mastery')}${x.mastery}</span>` : ''}${res.broadcast ? `<span>${icon('eye')}${x.hype}</span>` : ''}</div>`).join('');
+  const per = res.vehicles.map((x, i) => { const vi = state.vehicles.findIndex((v) => v.id === x.id); return `<div class="vrow" style="--vc:${VCOLORS[(vi < 0 ? i : vi) % VCOLORS.length]}"><i class="dot"></i>${vehicleIcon(x.kind, 'ic v')}<b>${VEHICLES[x.kind].name} ${x.id.slice(1)}</b><span>${icon('box')}${x.delivered.length}</span><span>${icon('coin')}${fmt(x.money)}</span>${x.mastery ? `<span>${icon('mastery')}${x.mastery}</span>` : ''}${res.broadcast ? `<span>${icon('eye')}${x.hype}</span>` : ''}</div>`; }).join('');
   return `<div class="sumgrid"><div>${rows.join('')}</div><div><h4>乗り物ごと</h4>${per}${res.broadcast ? '<h4>見せ場</h4>' : ''}${hl}${ups}${missed ? `<p class="muted small">届けなかった依頼 ${missed}（明日は新しい依頼になる）</p>` : ''}</div></div>`;
 }
 
@@ -622,7 +635,7 @@ function endHtml() {
   const e = state.ended;
   const recs = loadRecords();
   const best = recs[0];
-  return `<div class="panel end"><div class="ptitle"><b>最後の届け物、到着！</b></div><div class="dscroll">
+  return `<div class="panel end"><div class="ptitle"><b>最後の届け物、到着！</b><span class="pmenu" style="margin-left:auto"><button data-act="help" title="遊び方">？</button><button data-act="book" title="図鑑">≡</button><button data-act="settings" title="設定">⚙</button></span></div><div class="dscroll">
     <div class="endart">${townIcon('castle', 'ic huge')}<div class="boom">★</div></div>
     <p class="story">ほうき星運送の運び屋は、空の目の前で闇の谷を飛び越え、魔王城の門に「最後の届け物」を突っ込ませた。<br>
     箱の中は、世界じゅうの町から集めた<b>「ほうき星祭りの招待状」</b>。配信を見ていた魔王は、こっそりファンになっていたらしい。</p>
@@ -659,6 +672,7 @@ function showTitle() {
 }
 
 function startGame(s) {
+  stopRun();
   state = s;
   ui.selV = s.vehicles[0].id;
   ui.mode = 'route';
@@ -668,7 +682,7 @@ function startGame(s) {
   closeDlg();
   map.fitted = false;
   map.resize();
-  if (state.phase === 'night') { ui.lastNight = ui.lastNight || { res: simulateDay(state), ups: [], before: {} }; }
+  if (state.phase === 'night') { ui.lastNight = state.night || { res: simulateDay(state), ups: [], before: {} }; }
   refresh();
   if (state.phase === 'night') openDlg('night');
   if (state.phase === 'end') openDlg('end');
@@ -715,8 +729,9 @@ document.addEventListener('click', (e) => {
   else if (act === 'continue') { const s = loadSave(); if (s) startGame(s); }
   else if (act === 'newGame') { startGame(newGame()); }
   else if (act === 'confirmNew') { if (confirm('いまの遊びを消して、はじめから始める？')) startGame(newGame()); }
-  else if (act === 'toTitle') { closeDlg(); state = null; showTitle(); }
-  else if (act === 'menu') { closeDlg(); save(); state = null; showTitle(); }
+  else if (act === 'toTitle') { stopRun(); closeDlg(); state = null; showTitle(); }
+  else if (act === 'menu') { stopRun(); closeDlg(); if (state) localStorage.setItem(SAVE_KEY, serialize(state)); state = null; showTitle(); }
+  else if (act === 'cancelRoad') { ui.roadFrom = null; SFX.click(); refresh(); }
   else if (act === 'mute') { opts.volume = getVolume() > 0 ? 0 : 0.5; setVolume(opts.volume); saveOpts(); renderDlg(); }
   else if (act === 'reset') { if (confirm('いまの遊びを消して、はじめから始める？')) { localStorage.removeItem(SAVE_KEY); startGame(newGame()); } }
 });
@@ -734,7 +749,12 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.dataset.vol !== undefined) { opts.volume = Number(e.target.value); setVolume(opts.volume); saveOpts(); e.target.nextElementSibling.textContent = Math.round(opts.volume * 10); }
 });
+document.addEventListener('click', (e) => {
+  const q = e.target.closest('[data-q]');
+  if (q) { ui.hiReq = ui.hiReq === q.dataset.q && ui.pinReq ? null : q.dataset.q; ui.pinReq = !!ui.hiReq; map.draw(); }
+});
 document.addEventListener('mouseover', (e) => {
+  if (ui.pinReq) return;
   const q = e.target.closest('[data-q]');
   const id = q ? q.dataset.q : null;
   if (id !== ui.hiReq) { ui.hiReq = id; map.draw(); }
@@ -742,7 +762,7 @@ document.addEventListener('mouseover', (e) => {
 document.addEventListener('scroll', (e) => {
   const el = e.target;
   if (!(el instanceof HTMLElement)) return;
-  if (el.classList.contains('scroll') && state) ui.scroll[ui.tab + state.phase] = el.scrollTop;
+  if (el.classList.contains('scroll') && state && !ui.run) ui.scroll[ui.tab + state.phase] = el.scrollTop;
   if (el.classList.contains('dscroll')) ui.scroll['dlg' + ui.dlg + ui.nightTab] = el.scrollTop;
 }, true);
 
@@ -770,7 +790,7 @@ new ResizeObserver(() => map.resize()).observe($('#mapWrap'));
 window.addEventListener('beforeunload', () => { if (state) localStorage.setItem(SAVE_KEY, serialize(state)); });
 
 // 確かめ用（?test=...）
-window.__cc = { get state() { return state; }, ui, refresh, startGame, newGame, depart, skipRun, openDlg, map };
+if (window.parent !== window || /[?&]test/.test(location.search)) window.__cc = { get state() { return state; }, ui, refresh, startGame, newGame, depart, skipRun, openDlg, map };
 
 showTitle();
 map.resize();

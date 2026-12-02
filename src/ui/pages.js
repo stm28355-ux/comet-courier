@@ -50,8 +50,8 @@ const VEH_NOTE = {
   carpet: '速くて2つ積める。遠い町へ',
   wyvern: 'いちばん速い。最高速度の見せ場が出やすい',
 };
-const ROAD_NOTE = { dirt: 'いちばん安い。川は橋が要る', stone: '速い。土の道を石畳にもできる', sky: '湖と山の上を通れる。橋は要らない' };
-const PART_NOTE = { jump: '川を橋なしで越える。壊れ物は通れない', ring: 'その道を ×1.5 で走る', loop: '縦に1回まわる（＋0.4時間）。壊れ物は通れない' };
+const ROAD_NOTE = { dirt: 'いちばん安い。川は橋が要る', stone: '速い。土の道を石畳にもできる', sky: 'いちばん速い。湖と山の上を通れる。橋は要らない' };
+const PART_NOTE = { jump: '道の真ん中で跳ぶ。安い見せ場。壊れ物は通れない', ring: 'その道を ×1.5 で走る。最高速度の見せ場が出やすい', loop: '縦に1回まわる（＋0.3時間）。大きな見せ場。壊れ物は通れない' };
 const SHOW_IC = { fireworks: 'star', butterfly: 'butterfly', starfall: 'starfall', aurora: 'aurora' };
 const KIND_NOTE = { normal: 'ふつうの荷物', fragile: 'ループ・ジャンプ台を通る順路では積まない', big: '2つぶんの場所をとる。ほうきでは運べない' };
 const TOWN_NOTE = {

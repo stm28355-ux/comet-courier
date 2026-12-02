@@ -41,7 +41,7 @@ export const MOUNTAINS = [
 export const CHASM = ellipse(932, 578, 92, 74, 20);
 
 export const BLOCKERS = [
-  { id: 'lake', name: '湖', poly: LAKE, sky: true },
-  { id: 'mountain', name: '山', poly: MOUNTAINS, sky: true },
-  { id: 'chasm', name: '闇の谷', poly: CHASM, sky: false },
+  { id: 'lake', name: '湖', poly: LAKE },
+  { id: 'mountain', name: '山', poly: MOUNTAINS },
+  { id: 'chasm', name: '闇の谷', poly: CHASM },
 ];

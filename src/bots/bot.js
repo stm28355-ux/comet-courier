@@ -191,13 +191,15 @@ function buildRoads(state, mem, opts) {
       if (d > 330) continue;
       const ratio = (T(a, b) * 62) / d;
       if (ratio < 1.7) continue;
-      const chk = roadCheck(state, TOWN[a], TOWN[b], 'dirt', a, b);
+      let chk = roadCheck(state, TOWN[a], TOWN[b], 'dirt', a, b);
+      let type = 'dirt';
+      if (!chk.ok && state.flags.road_sky) { chk = roadCheck(state, TOWN[a], TOWN[b], 'sky', a, b); type = 'sky'; }
       if (!chk.ok) continue;
       const score = (ratio - 1) * d / chk.cost * ((mem.townUse[a] || 0) + (mem.townUse[b] || 0) + 1);
-      if (!bestS || score > bestS.score) bestS = { a, b, score, cost: chk.cost };
+      if (!bestS || score > bestS.score) bestS = { a, b, score, cost: chk.cost, type };
     }
     if (bestS && bestS.cost <= spare() - 2) {
-      buildRoad(state, { node: nodeById(state, bestS.a) }, { node: nodeById(state, bestS.b) }, 'dirt');
+      buildRoad(state, { node: nodeById(state, bestS.a) }, { node: nodeById(state, bestS.b) }, bestS.type);
       clicks += 2;
     }
   }
@@ -227,7 +229,7 @@ function buildRoads(state, mem, opts) {
       if (!state.flags['part_' + part]) continue;
       for (const id of used.slice(0, 8)) {
         const road = state.roads.find((r) => r.id === id);
-        if (!road || road.part) continue;
+        if (!road || (road.part && !(part === 'loop' && road.part === 'jump'))) continue;
         const chk = partCheck(state, road, part);
         if (chk.ok && chk.cost <= spare() - 1) { buildPart(state, id, part); clicks += 2; break; }
       }

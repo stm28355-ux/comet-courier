@@ -84,7 +84,8 @@ export function partCheck(state, road, part) {
   const P = PARTS[part];
   if (!P) return { ok: false, reason: '部品がない' };
   if (!partUnlocked(state, part)) return { ok: false, reason: `${P.name}はまだ研究していない` };
-  if (road.part) return { ok: false, reason: '部品は1つの道に1つまで' };
+  if (road.part === part) return { ok: false, reason: `もう${P.name}が付いている` };
+  // 別の部品が付いていれば付け替える（1つの道に1つ）
   return { ok: true, cost: P.mp };
 }
 
