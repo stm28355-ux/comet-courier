@@ -289,7 +289,7 @@ function vehiclesHtml() {
     const chips = [`<span class="chip home">${townIcon('home', 'ic')}本店 6:00</span>`].concat(v.route.map((n, i) => {
       const st = stops[i + 1];
       const sp = spotAt(s, n);
-      const showSel = sp ? `<select data-show="${v.id}:${i}" title="演目（MP・習熟×★${sp.crowd}）">
+      const showSel = sp && sel ? `<select data-show="${v.id}:${i}" title="演目（MP・習熟×★${sp.crowd}）">
           <option value="">演じない</option>
           ${SHOW_ORDER.filter((x) => s.flags['show_' + x]).map((x) => `<option value="${x}" ${v.shows[i] === x ? 'selected' : ''}>${SHOWS[x].name} MP${SHOWS[x].mp}</option>`).join('')}
         </select>` : '';
@@ -297,19 +297,20 @@ function vehiclesHtml() {
       return `<span class="chip ${late ? 'late' : ''} ${sp ? 'spot' : ''}" data-chip="${v.id}:${i}">
         <em>${i + 1}</em>${TOWN[n] ? TOWN[n].short : '道しるべ'}${sp ? `<i class="stars">${'★'.repeat(sp.crowd)}</i>` : ''}
         <small>${st ? hhmm(st.arrive) : ''}</small>${showSel}
-        ${v.regular ? '' : `<button class="x" data-rm="${v.id}:${i}" title="この寄り道を消す">×</button>`}</span>`;
+        ${v.regular || !sel ? '' : `<button class="x" data-rm="${v.id}:${i}" title="この寄り道を消す">×</button>`}</span>`;
     })).join('<span class="arr">›</span>');
     const end = r ? r.end : DAY_START;
     const pct = Math.min(100, ((end - DAY_START) / (DAY_END - DAY_START)) * 100);
     const marks = r ? r.stops.slice(1).map((st) => `<i class="mk ${st.late ? 'late' : ''}" style="left:${Math.min(100, ((st.arrive - DAY_START) / 12) * 100)}%"></i>`).join('') : '';
-    const regBtn = slots ? `<button class="reg ${v.regular ? 'on' : ''}" data-reg="${v.id}" ${!v.regular && (usedSlots >= slots || !v.route.length) ? 'disabled' : ''} title="定期便：この順路を毎日そのまま走る。MP 半分、寄る町から手紙のお金">${icon('reg')}定期便</button>` : '';
+    const regWhy = v.regular ? '定期便を外す（順路を変えられるようになる）' : !v.route.length ? '先に順路を決めると、定期便にできる' : usedSlots >= slots ? `定期便の枠がいっぱい（${usedSlots}/${slots}。習熟の研究「定期便」で増える）` : '定期便：この順路を毎日そのまま走る。MP 半分、寄る町から手紙のお金';
+    const regBtn = slots ? `<button class="reg ${v.regular ? 'on' : ''}" data-reg="${v.id}" ${!v.regular && (usedSlots >= slots || !v.route.length) ? 'disabled' : ''} title="${regWhy}">${icon('reg')}定期便 <small>${usedSlots}/${slots}</small></button>` : '';
     const foot = r ? `<span>${icon('coin')}${fmt(r.money)}</span><span>${icon('mastery')}${r.mastery}</span><span>${icon('box')}${r.delivered.length}</span>${s.flags.broadcast ? `<span>${icon('eye')}${r.hype}</span>` : ''}${r.skipped.length ? `<span class="warnchip" title="ループ・ジャンプ台を通るので積まない壊れ物">${icon('fragile')}${r.skipped.length} 積まない</span>` : ''}` : `<span class="muted">${ui.mode === 'route' ? '地図の町を寄る順に押す' : '「順路」に切り替えて、地図の町を寄る順に押す'}</span>`;
     return `<div class="vcard ${sel ? 'sel' : ''} ${v.regular ? 'regular' : ''}" data-v="${v.id}" style="--vc:${col}">
       <div class="vhead"><i class="sw"></i>${vehicleIcon(v.kind, 'ic v')}<b>${vName(v)}</b>
         <span class="tag" title="積める数">${icon('box')}${V.cap}</span><span class="tag" title="速さ">速${Math.round(vehicleSpeed(s, v.kind))}</span><span class="tag mp" title="走らせる MP">${icon('mp')}${v.route.length ? vehicleRunMp(s, v) : V.mp}</span>${regBtn}</div>
-      <div class="tbar" title="日の出 6:00 から日の入り 18:00"><span>6</span><div class="track"><i class="fill" style="width:${pct}%"></i>${marks}</div><span>18</span></div>
+      <div class="tbar ${sel ? '' : 'hidden'}" title="日の出 6:00 から日の入り 18:00"><span>6</span><div class="track"><i class="fill" style="width:${pct}%"></i>${marks}</div><span>18</span></div>
       <div class="chips">${chips}</div>
-      <div class="vfoot">${foot}${v.route.length && !v.regular ? `<button class="link" data-clear="${v.id}">順路を消す</button>` : ''}</div>
+      <div class="vfoot">${foot}${v.route.length && !v.regular && sel ? `<button class="link" data-clear="${v.id}">順路を消す</button>` : ''}</div>
     </div>`;
   }).join('');
 }
