@@ -626,7 +626,8 @@ function showTitle() {
   const has = !!loadSave();
   const recs = loadRecords();
   $('#title').classList.remove('hidden');
-  $('#title').innerHTML = `<div class="tbox">
+  const skyline = ['forest', 'wheat', 'home', 'mill', 'bell', 'lake', 'flower', 'quarry', 'star', 'snow', 'dragon', 'castle'].map((id) => townIcon(id, 'ic t')).join('');
+  $('#title').innerHTML = `<div class="tsky"><div class="flyer"><i class="tail"></i>${vehicleIcon('broom', 'ic f')}</div><div class="flyer f2"><i class="tail"></i>${vehicleIcon('carpet', 'ic f')}</div><div class="flyer f3"><i class="tail"></i>${vehicleIcon('wyvern', 'ic f')}</div></div><div class="skyline">${skyline}</div><div class="tbox">
     <div class="logo-big"><span class="comet">${icon('star', 'ic')}</span>ほうき星運送<small>Comet Courier</small></div>
     <p class="lead">魔法で道を引いて、荷物を届けよう。<br>空の上から配信されて、見せ場で視聴者を集めよう。<br>最後は、魔王城へ「最後の届け物」を。</p>
     <div class="tbtns">
