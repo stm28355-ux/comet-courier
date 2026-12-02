@@ -509,6 +509,21 @@ export class MapView {
   // 走る間：乗り物と浮かぶ文字
   drawAnim(c, s, a) {
     const t = a.t;
+    // 軌跡：少し前の場所に色の粒（目で追いやすく）
+    a.res.vehicles.forEach((v) => {
+      const idx = s.vehicles.findIndex((x) => x.id === v.id);
+      const col = VCOLORS[idx % VCOLORS.length];
+      for (let k = 6; k >= 1; k--) {
+        const q = posAt(s, v, t - k * 0.06);
+        const p0 = posAt(s, v, t);
+        if (!q || !p0 || (Math.abs(q.x - p0.x) < 1 && Math.abs(q.y - p0.y) < 1)) continue;
+        c.globalAlpha = 0.5 * (1 - k / 7);
+        c.fillStyle = col;
+        c.beginPath(); c.arc(q.x, q.y - 4 - (q.lift || 0) * 0.5, 5 - k * 0.5, 0, Math.PI * 2); c.fill();
+      }
+      c.globalAlpha = 1;
+    });
+    this.drawFx(c, a);
     a.res.vehicles.forEach((v) => {
       const idx = s.vehicles.findIndex((x) => x.id === v.id);
       const col = VCOLORS[idx % VCOLORS.length];
@@ -524,7 +539,7 @@ export class MapView {
       c.translate(p.x, p.y - 10 - (p.lift || 0));
       if (p.rot) c.rotate(p.rot);
       if (p.dx < 0) c.scale(-1, 1);
-      c.drawImage(img, -18, -18, 36, 36);
+      c.drawImage(img, -20, -20, 40, 40);
       c.restore();
     });
     for (const f of a.floats) {
@@ -542,6 +557,92 @@ export class MapView {
     }
   }
 }
+
+// 演出：演目と見せ場の粒（その場で描く。結果には関わらない）
+const FX_LIFE = { fireworks: 1.8, butterfly: 2.2, starfall: 2.0, aurora: 2.6, meet: 1.0, loop: 1.2, jump: 1.0, speed: 0.9, cross: 0.7, sky: 0.8, coin: 0.9, final: 3.5 };
+const FW = ['#ff5a7a', '#ffd84a', '#5ee0ff', '#8ae04a', '#c88aff', '#ffffff'];
+MapView.prototype.drawFx = function (c, a) {
+  if (!a.fx) return;
+  const now = a.now;
+  a.fx = a.fx.filter((f) => (now - f.born) / 1000 < (FX_LIFE[f.kind] || 1));
+  for (const f of a.fx) {
+    const age = (now - f.born) / 1000, life = FX_LIFE[f.kind] || 1, u = age / life;
+    const seed = f.seed;
+    const rnd = (i) => { const x = Math.sin(seed * 97.1 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    c.save();
+    if (f.kind === 'fireworks' || f.kind === 'final') {
+      const bursts = f.kind === 'final' ? 6 : 3;
+      for (let b = 0; b < bursts; b++) {
+        const delay = b * 0.25, g = (age - delay) / 1.2;
+        if (g < 0 || g > 1) continue;
+        const cx = f.x + (rnd(b) - 0.5) * 70, cy = f.y - 50 - rnd(b + 9) * 40;
+        const col = FW[(b + Math.floor(seed)) % FW.length];
+        c.globalAlpha = 1 - g;
+        for (let i = 0; i < 14; i++) {
+          const ang = (i / 14) * Math.PI * 2, r = 6 + g * 34;
+          c.fillStyle = i % 2 ? col : '#fff6c8';
+          c.fillRect(cx + Math.cos(ang) * r - 2, cy + Math.sin(ang) * r + g * g * 10 - 2, 4, 4);
+        }
+      }
+    } else if (f.kind === 'butterfly') {
+      for (let i = 0; i < 7; i++) {
+        const x = f.x + (rnd(i) - 0.5) * 60 + Math.sin(age * 3 + i) * 10, y = f.y - 10 - age * 30 - rnd(i + 3) * 20;
+        const flap = Math.abs(Math.sin(age * 14 + i)) * 5 + 1;
+        c.globalAlpha = 1 - u;
+        c.fillStyle = i % 2 ? '#ff8ad8' : '#7fd8ff';
+        c.fillRect(x - flap - 1, y - 3, flap, 5); c.fillRect(x + 1, y - 3, flap, 5);
+        c.fillStyle = '#3a2a4a'; c.fillRect(x - 0.5, y - 3, 1.5, 6);
+      }
+    } else if (f.kind === 'starfall') {
+      for (let i = 0; i < 9; i++) {
+        const d = i * 0.12, g = (age - d) / 0.9;
+        if (g < 0 || g > 1) continue;
+        const sx = f.x + (rnd(i) - 0.3) * 90, sy = f.y - 110;
+        const x = sx - g * 50, y = sy + g * 100;
+        c.globalAlpha = 1 - g * 0.6;
+        const grd = c.createLinearGradient(x + 18, y - 36, x, y);
+        grd.addColorStop(0, 'rgba(255,240,160,0)'); grd.addColorStop(1, '#fff6c8');
+        c.strokeStyle = grd; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(x + 18, y - 36); c.lineTo(x, y); c.stroke();
+        c.fillStyle = '#ffe98a'; c.fillRect(x - 3, y - 3, 6, 6);
+      }
+    } else if (f.kind === 'aurora') {
+      c.globalAlpha = Math.sin(u * Math.PI) * 0.75;
+      const cols = ['#5effc8', '#5ee0ff', '#c88aff'];
+      for (let b = 0; b < 3; b++) {
+        c.strokeStyle = cols[b]; c.lineWidth = 7 - b;
+        c.beginPath();
+        for (let i = 0; i <= 20; i++) {
+          const x = f.x - 70 + i * 7, y = f.y - 60 - b * 12 + Math.sin(i * 0.6 + age * 4 + b) * 8;
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+    } else if (f.kind === 'coin') {
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI / 2 + (rnd(i) - 0.5) * 1.8, sp = 30 + rnd(i + 5) * 30;
+        const x = f.x + Math.cos(ang) * sp * age * 1.4, y = f.y - 10 + Math.sin(ang) * sp * age * 1.4 + age * age * 60;
+        c.globalAlpha = 1 - u;
+        c.fillStyle = '#b87a10'; c.fillRect(x - 3.5, y - 3.5, 7, 7);
+        c.fillStyle = '#ffd84a'; c.fillRect(x - 2.5, y - 2.5, 5, 5);
+      }
+    } else {
+      // 見せ場：輪が広がる＋きらめき
+      const col = f.kind === 'meet' ? '#ff5fa2' : f.kind === 'loop' ? '#c88aff' : f.kind === 'jump' ? '#ffd84a' : f.kind === 'speed' ? '#ff9f1c' : '#7ff0ff';
+      c.globalAlpha = 1 - u;
+      c.strokeStyle = col; c.lineWidth = 3;
+      c.beginPath(); c.arc(f.x, f.y - 8, 8 + u * (f.kind === 'meet' ? 40 : 26), 0, Math.PI * 2); c.stroke();
+      const n = f.kind === 'cross' || f.kind === 'sky' ? 3 : 6;
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2 + seed, r = 10 + u * 30;
+        const x = f.x + Math.cos(ang) * r, y = f.y - 8 + Math.sin(ang) * r;
+        c.fillStyle = '#fff';
+        c.fillRect(x - 1, y - 4, 2, 8); c.fillRect(x - 4, y - 1, 8, 2);
+      }
+    }
+    c.restore();
+  }
+};
 
 // その時刻の乗り物の場所
 export function posAt(s, v, t) {

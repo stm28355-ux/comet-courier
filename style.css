@@ -134,7 +134,7 @@ svg.ic { shape-rendering: crispEdges; }
 #live .viewers b { font-size: 24px; font-variant-numeric: tabular-nums; color: #ffe066; }
 #live .viewers small { font-size: 11px; color: #d0c4f0; }
 #live .comments { margin-top: 6px; height: 104px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
-#live .comments div { font-size: 13px; background: rgba(255, 255, 255, 0.12); padding: 2px 8px; border-radius: 8px; animation: pop 0.3s; }
+#live .comments div { color: #fff; font-size: 13px; background: rgba(255, 255, 255, 0.12); padding: 2px 8px; border-radius: 8px; animation: pop 0.3s; }
 @keyframes pop { from { transform: translateX(20px); opacity: 0; } }
 
 /* ---------- 右の欄 ---------- */

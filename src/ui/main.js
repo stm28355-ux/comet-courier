@@ -341,7 +341,7 @@ function depart() {
   SFX.depart();
   ui.roadFrom = null;
   ui.run = { res, t: DAY_START, idx: 0, log: [], live: 0, last: performance.now(), comments: [] };
-  map.anim = { res, t: DAY_START, floats: [], now: performance.now() };
+  map.anim = { res, t: DAY_START, floats: [], fx: [], now: performance.now() };
   $('#live').classList.toggle('hidden', !res.broadcast);
   if (res.broadcast) { ui.run.live = state.fans; renderLive(); }
   $('#clock').classList.remove('hidden');
@@ -395,6 +395,7 @@ function fireEvents(t) {
       const q = r.res.events && state.today.requests.find((x) => x.id === e.req);
       SFX.coin();
       float(at, e.type === 'final' ? '最後の届け物！' : `+${fmt(e.money * r.res.mult)}`, '#ffd84a', e.type === 'final');
+      fx(at, e.type === 'final' ? 'final' : 'coin');
       r.log.push({ t: e.t, html: `${vn}　${TOWN[e.node]?.short}に${kindIcon(q.kind)}届けた <b>+${fmt(e.money)}</b>`, cls: 'deliver' });
       if (e.type === 'final') SFX.final();
     } else if (e.type === 'pickup') {
@@ -405,12 +406,14 @@ function fireEvents(t) {
     } else if (e.type === 'show') {
       SFX.show(SHOWS[e.show].mp >= 7);
       float(at, `${SHOWS[e.show].name}！ 習熟+${e.mastery}${e.maxMp ? ` MP+${e.maxMp}` : ''}`, '#c8a8ff', true);
+      fx(at, e.show);
       r.log.push({ t: e.t, html: `${vn}　${TOWN[e.node]?.short}で${SHOWS[e.show].name}　${icon('mastery')}+${e.mastery}${e.maxMp ? `　${icon('mp')}最大+${e.maxMp}（初めて）` : ''}`, cls: 'show' });
       if (r.res.broadcast) { addLive(e.pts * r.res.cam); comment('show'); }
     } else if (e.type === 'hl') {
       if (!r.res.broadcast) continue;
       SFX.hl(e.pts);
       float(at, `${HL_NAME[e.hl]} +${Math.round(e.pts * r.res.cam)}`, '#7ff0ff', e.hl === 'meet' || e.hl === 'loop');
+      fx(at, e.hl);
       addLive(e.pts * r.res.cam);
       if (Math.random() < (e.hl === 'cross' || e.hl === 'sky' ? 0.3 : 0.8)) comment(e.hl);
       if (e.hl !== 'cross' && e.hl !== 'sky') r.log.push({ t: e.t, html: `${vn || '2台'}　${HL_NAME[e.hl]} ${icon('eye')}+${Math.round(e.pts * r.res.cam)}`, cls: 'hl' });
@@ -419,6 +422,11 @@ function fireEvents(t) {
   if (changed) renderSide();
 }
 
+function fx(at, kind) {
+  if (!map.anim) return;
+  map.anim.fx.push({ x: at.x, y: at.y, kind, born: performance.now(), seed: Math.random() * 10 });
+  if (map.anim.fx.length > 30) map.anim.fx.shift();
+}
 function float(at, text, color, big = false) {
   map.anim.floats.push({ x: at.x, y: at.y, text, color, big, born: performance.now() });
   if (map.anim.floats.length > 40) map.anim.floats.shift();
