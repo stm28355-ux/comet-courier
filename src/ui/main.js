@@ -6,7 +6,7 @@ import {
   buildRoad, buildPart, upgradeRoad, undoBuild, spotAt, spotTakenBy, researchState, researchCost, buyResearch, buyVehicle, swapVehicle,
   vehicleUnlocked, vehicleRoom, serialize, deserialize, researchLevel,
 } from '../core/game.js';
-import { roadCheck, snapPoint, nodeById, waypointCheck, upgradeCheck, partCheck, townName } from '../core/network.js';
+import { roadCheck, snapPoint, nodeById, waypointCheck, upgradeCheck, partCheck, townName, getNet, shortest } from '../core/network.js';
 import { MapView, VCOLORS } from './mapview.js';
 import { icon, vehicleIcon, partIcon, townIcon, researchIcon } from '../art/sprites.js';
 import { SFX, unlock, setVolume, getVolume } from './sound.js';
@@ -123,6 +123,7 @@ function onMapTap(hit, p) {
         if (setShow(state, v.id, v.route.length - 1, s).ok) break;
       }
     }
+    guide();
     refresh();
   } else if (ui.mode === 'road') {
     if (!ui.roadFrom) {
@@ -141,6 +142,7 @@ function onMapTap(hit, p) {
     if (!r.ok) { toast(r.reason, true); return; }
     SFX.road();
     ui.roadFrom = r.end;
+    guide();
     refresh();
   } else if (ui.mode === 'part') {
     if (!hit?.road) { toast('部品は、道を押して付ける'); return; }
@@ -148,6 +150,22 @@ function onMapTap(hit, p) {
     if (!r.ok) { toast(r.reason, true); return; }
     SFX.road();
     refresh();
+  }
+}
+
+// 1日目の道案内（一度ずつ）
+function guide() {
+  if (state.day !== 1 || state.phase !== 'plan') return;
+  const net = getNet(state);
+  const reach = (id) => !!shortest(net, 60, HOME, id);
+  const g = (ui.guide ||= {});
+  if (reach('wheat') && !reach('mill') && !g.a) { g.a = 1; toast('道ができた！ そのまま水車の町を押すと、道がのびる'); }
+  else if (reach('wheat') && reach('mill') && !g.b) {
+    g.b = 1; ui.mode = 'route'; ui.roadFrom = null;
+    toast('つながった！ 次は「順路」：麦畑の村 → 水車の町 の順に押す');
+  } else if (g.b && !g.c) {
+    const v = state.vehicles[0];
+    if (v.route.includes('wheat') && v.route.includes('mill')) { g.c = 1; toast('右下の「出発」を押そう。夜は、お金と習熟で研究'); }
   }
 }
 
