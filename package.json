@@ -1,6 +1,6 @@
 {
   "name": "comet-courier",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "魔法で道を引いて荷物を届け、空から配信される運び屋の、インクリメンタルな物流ゲーム",

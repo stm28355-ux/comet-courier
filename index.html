@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ほうき星運送 Comet Courier</title>
+  <meta name="description" content="魔法で道を引いて荷物を届け、空から配信される運び屋の、インクリメンタルな物流ゲーム">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='10' cy='6' r='4' fill='%23ffd84a'/%3E%3Cpath d='M7 8 L1 14 M6 6 L0 9 M9 10 L4 16' stroke='%23ffe98a' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <div class="logo" title="ほうき星運送">ほうき星運送</div>
+      <div id="stats"></div>
+      <nav class="menu">
+        <button data-act="help" title="遊び方">？<span>遊び方</span></button>
+        <button data-act="book" title="図鑑">≡<span>図鑑</span></button>
+        <button data-act="settings" title="設定（音量）">⚙<span>設定</span></button>
+        <button data-act="menu" title="タイトルへ（自動で保存）">⌂<span>タイトル</span></button>
+      </nav>
+    </header>
+    <main id="main">
+      <section id="mapWrap">
+        <canvas id="map"></canvas>
+        <div id="tools"></div>
+        <div id="zoom"><button id="zoomIn" title="大きく">＋</button><button id="zoomOut" title="小さく">−</button><button id="zoomFit" title="全体">□</button></div>
+        <div id="live" class="hidden"></div>
+        <div id="clock" class="hidden"></div>
+      </section>
+      <aside id="side"></aside>
+    </main>
+  </div>
+  <div id="dlg" class="hidden"></div>
+  <div id="title" class="hidden"></div>
+  <div id="toast"></div>
+  <script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

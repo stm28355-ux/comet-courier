@@ -454,3 +454,10 @@ export function botDay(state, mem, opts = {}) {
   nextDay(state);
   return { clicks, res: res2 };
 }
+
+// 画面の確かめ用：その日の道と順路だけ決める（走らせない）
+export function botPlan(state, mem, opts = {}) {
+  if (!mem.roadUse) { mem.roadUse = {}; mem.townUse = {}; }
+  buildRoads(state, mem, opts);
+  planRoutes(state, opts);
+}
